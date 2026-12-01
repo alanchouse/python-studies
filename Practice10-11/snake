@@ -1,0 +1,148 @@
+import pygame
+import random
+import sys
+
+pygame.init()
+WIDTH, HEIGHT = 600, 600
+CELL = 20
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Snake")
+clock = pygame.time.Clock()
+
+BLACK = (20, 20, 20)
+WHITE = (240, 240, 240)
+GREEN = (40, 200, 80)
+DARK_GREEN = (20, 130, 50)
+RED = (230, 50, 50)
+YELLOW = (255, 210, 0)
+BLUE = (60, 150, 255)
+font = pygame.font.Font(None, 30)
+big_font = pygame.font.Font(None, 60)
+
+snake = [(300, 300), (280, 300), (260, 300)]
+direction = (CELL, 0)
+food = (400, 300)
+food_value = 1
+food_timer = 0
+food_lifetime = 5000
+score = 0
+level = 1
+foods_eaten = 0
+speed = 8
+game_over = False
+
+
+def make_food():
+  
+    global food, food_value, food_timer
+    while True:
+        x = random.randrange(0, WIDTH, CELL)
+        y = random.randrange(0, HEIGHT, CELL)
+        if (x, y) not in snake:
+            food = (x, y)
+            break
+    
+    food_value = random.choice([1, 2, 3])
+    food_timer = pygame.time.get_ticks()
+
+
+def reset_game():
+    
+    global snake, direction, score, level, foods_eaten, speed, game_over
+    snake = [(300, 300), (280, 300), (260, 300)]
+    direction = (CELL, 0)
+    score = 0
+    level = 1
+    foods_eaten = 0
+    speed = 8
+    game_over = False
+    make_food()
+
+
+make_food()
+move_event = pygame.USEREVENT + 1
+pygame.time.set_timer(move_event, 1000 // speed)
+running = True
+
+while running:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                running = False
+            if game_over and event.key == pygame.K_r:
+                reset_game()
+                pygame.time.set_timer(move_event, 1000 // speed)
+
+           
+            if event.key in (pygame.K_UP, pygame.K_w) and direction != (0, CELL):
+                direction = (0, -CELL)
+            elif event.key in (pygame.K_DOWN, pygame.K_s) and direction != (0, -CELL):
+                direction = (0, CELL)
+            elif event.key in (pygame.K_LEFT, pygame.K_a) and direction != (CELL, 0):
+                direction = (-CELL, 0)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d) and direction != (-CELL, 0):
+                direction = (CELL, 0)
+
+        if event.type == move_event and not game_over:
+           
+            head = (snake[0][0] + direction[0], snake[0][1] + direction[1])
+
+           
+            hit_wall = (head[0] < 0 or head[0] >= WIDTH or
+                        head[1] < 0 or head[1] >= HEIGHT)
+            if hit_wall or head in snake:
+                game_over = True
+            else:
+                snake.insert(0, head)
+
+                
+                if head == food:
+                    score += food_value
+                    foods_eaten += 1
+                    if foods_eaten % 4 == 0:
+                        level += 1
+                        speed += 2
+                        pygame.time.set_timer(move_event, 1000 // speed)
+                    make_food()
+                else:
+                    snake.pop()
+
+    
+    if not game_over and pygame.time.get_ticks() - food_timer >= food_lifetime:
+        make_food()
+
+    screen.fill(BLACK)
+
+   
+    food_color = GREEN
+    if food_value == 2:
+        food_color = YELLOW
+    elif food_value == 3:
+        food_color = BLUE
+    pygame.draw.rect(screen, food_color, (food[0], food[1], CELL, CELL))
+
+  
+    for part in snake:
+        pygame.draw.rect(screen, DARK_GREEN, (part[0], part[1], CELL, CELL))
+        pygame.draw.rect(screen, GREEN, (part[0] + 3, part[1] + 3, CELL - 6, CELL - 6))
+
+    
+    screen.blit(font.render(f"Score: {score}", True, WHITE), (10, 10))
+    screen.blit(font.render(f"Level: {level}", True, WHITE), (180, 10))
+    seconds_left = max(0, (food_lifetime - (pygame.time.get_ticks() - food_timer)) // 1000)
+    screen.blit(font.render(f"Food: {food_value}  Time: {seconds_left}", True, WHITE), (330, 10))
+
+    if game_over:
+        title = big_font.render("GAME OVER", True, RED)
+        restart = font.render("Press R to restart", True, WHITE)
+        screen.blit(title, title.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
+        screen.blit(restart, restart.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 45)))
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+sys.exit()
