@@ -1,0 +1,153 @@
+import pygame
+import sys
+import os
+from datetime import datetime
+from tools import draw_shape
+
+pygame.init()
+WIDTH, HEIGHT = 900, 650
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Paint")
+clock = pygame.time.Clock()
+
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+GRAY = (210, 210, 210)
+colors = [
+    (0, 0, 0), (220, 40, 40), (30, 100, 220),
+    (30, 170, 70), (255, 210, 0), (150, 60, 180),
+    (255, 130, 20), (255, 255, 255)
+]
+
+screen.fill(WHITE)
+canvas = screen.copy()
+current_color = BLACK
+brush_size = 5
+tool = "pencil"
+start_pos = None
+drawing = False
+text_value = ""
+typing_text = False
+font = pygame.font.Font(None, 28)
+saved_folder = os.path.join(os.path.dirname(__file__), "saved_drawings")
+os.makedirs(saved_folder, exist_ok=True)
+
+
+def draw_palette():
+   
+    pygame.draw.rect(screen, GRAY, (0, 0, WIDTH, 55))
+    for i, color in enumerate(colors):
+        pygame.draw.rect(screen, color, (10 + i * 42, 10, 30, 30))
+        pygame.draw.rect(screen, BLACK, (10 + i * 42, 10, 30, 30), 1)
+
+
+def save_picture():
+
+    name = datetime.now().strftime("drawing_%Y%m%d_%H%M%S.png")
+    pygame.image.save(canvas, os.path.join(saved_folder, name))
+
+
+running = True
+while running:
+    screen.blit(canvas, (0, 0))
+    draw_palette()
+    info = font.render(f"Tool: {tool}  Size: {brush_size}  (1/2/3)", True, BLACK)
+    screen.blit(info, (370, 15))
+
+   
+    preview = canvas.copy()
+    if drawing and start_pos and tool not in ("pencil", "eraser"):
+        draw_shape(preview, tool, current_color, brush_size, start_pos, pygame.mouse.get_pos())
+    screen.blit(preview, (0, 0))
+    draw_palette()
+    screen.blit(info, (370, 15))
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.KEYDOWN:
+            if typing_text:
+                if event.key == pygame.K_RETURN:
+                    text_surface = font.render(text_value, True, current_color)
+                    canvas.blit(text_surface, start_pos)
+                    typing_text = False
+                    text_value = ""
+                elif event.key == pygame.K_ESCAPE:
+                    typing_text = False
+                    text_value = ""
+                elif event.key == pygame.K_BACKSPACE:
+                    text_value = text_value[:-1]
+                else:
+                    text_value += event.unicode
+            else:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+                elif event.key == pygame.K_p:
+                    tool = "pencil"
+                elif event.key == pygame.K_l:
+                    tool = "line"
+                elif event.key == pygame.K_r:
+                    tool = "rectangle"
+                elif event.key == pygame.K_c:
+                    tool = "circle"
+                elif event.key == pygame.K_e:
+                    tool = "eraser"
+                elif event.key == pygame.K_q:
+                    tool = "square"
+                elif event.key == pygame.K_w:
+                    tool = "right_triangle"
+                elif event.key == pygame.K_t:
+                    tool = "triangle"
+                elif event.key == pygame.K_y:
+                    tool = "rhombus"
+                elif event.key == pygame.K_1:
+                    brush_size = 2
+                elif event.key == pygame.K_2:
+                    brush_size = 5
+                elif event.key == pygame.K_3:
+                    brush_size = 10
+                elif event.key == pygame.K_s and (pygame.key.get_mods() & (pygame.KMOD_CTRL | pygame.KMOD_GUI)):
+                    save_picture()
+                elif event.key == pygame.K_x:
+                    tool = "text"
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_pos = event.pos
+            if mouse_pos[1] < 55:
+                color_index = (mouse_pos[0] - 10) // 42
+                if 0 <= color_index < len(colors) and 10 <= mouse_pos[0] <= 10 + len(colors) * 42:
+                    current_color = colors[color_index]
+            elif tool == "text":
+                start_pos = mouse_pos
+                text_value = ""
+                typing_text = True
+            else:
+                start_pos = mouse_pos
+                drawing = True
+                if tool in ("pencil", "eraser"):
+                    color = WHITE if tool == "eraser" else current_color
+                    pygame.draw.circle(canvas, color, mouse_pos, brush_size)
+
+        if event.type == pygame.MOUSEMOTION and drawing:
+            if tool in ("pencil", "eraser"):
+                color = WHITE if tool == "eraser" else current_color
+                pygame.draw.line(canvas, color, start_pos, event.pos, brush_size * 2)
+                start_pos = event.pos
+
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and drawing:
+            if tool not in ("pencil", "eraser"):
+                draw_shape(canvas, tool, current_color, brush_size, start_pos, event.pos)
+            drawing = False
+            start_pos = None
+
+    
+    if typing_text:
+        text_surface = font.render(text_value + "|", True, current_color)
+        screen.blit(text_surface, start_pos)
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+sys.exit()
